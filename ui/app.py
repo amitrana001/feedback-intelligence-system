@@ -77,22 +77,53 @@ with tab_query:
         dataset_id = None
         st.info("No datasets available yet. Ingest data first.")
 
-    query_text = st.text_area("Query")
-    top_k = st.slider("Top K", min_value=1, max_value=10, value=5)
+    if "chat_history" not in st.session_state:
+        st.session_state.chat_history = []
+    if dataset_id:
+        if st.session_state.get("chat_dataset_id") != dataset_id:
+            st.session_state.chat_history = []
+            st.session_state.chat_dataset_id = dataset_id
 
-    if st.button("Run query", disabled=not dataset_id or not query_text.strip()):
-        payload = {"dataset_id": dataset_id, "query": query_text, "top_k": top_k}
+    col_left, col_right = st.columns([1, 1])
+    with col_left:
+        top_k = st.slider("Top K", min_value=1, max_value=10, value=5)
+    with col_right:
+        if st.button("New chat"):
+            st.session_state.chat_history = []
+
+    for idx, message in enumerate(st.session_state.chat_history):
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
+            if message["role"] == "assistant":
+                evidence = message.get("evidence", [])
+                if evidence:
+                    st.markdown("**Evidence**")
+                    for ev_idx, item in enumerate(evidence):
+                        with st.expander(
+                            f"Score {item['score']:.3f} | Row {item['row_id']} | Chunk {item['chunk_id']}",
+                            expanded=False,
+                        ):
+                            st.write(item["snippet"])
+
+    prompt = st.chat_input("Ask a question", disabled=not dataset_id)
+    if prompt and dataset_id:
+        st.session_state.chat_history.append(
+            {"role": "user", "content": prompt}
+        )
+        payload = {"dataset_id": dataset_id, "query": prompt, "top_k": top_k}
         with st.spinner("Searching..."):
-            response = requests.post(f"{API_BASE_URL}/query", json=payload, timeout=120)
+            response = requests.post(
+                f"{API_BASE_URL}/query", json=payload, timeout=120
+            )
             if response.status_code != 200:
                 st.error(response.text)
             else:
                 result = response.json()
-                st.subheader("Answer")
-                st.write(result.get("answer", ""))
-                st.subheader("Evidence")
-                for item in result.get("evidence", []):
-                    with st.expander(
-                        f"Score {item['score']:.3f} | Row {item['row_id']} | Chunk {item['chunk_id']}"
-                    ):
-                        st.write(item["snippet"])
+                st.session_state.chat_history.append(
+                    {
+                        "role": "assistant",
+                        "content": result.get("answer", ""),
+                        "evidence": result.get("evidence", []),
+                    }
+                )
+        st.rerun()

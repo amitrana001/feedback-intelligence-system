@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit
+.streamlit/
+
+# Env files
+.env
+.env.*
+
+# OS
+.DS_Store
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Build/coverage
+build/
+dist/
+.coverage
+htmlcov/
+
+# Data and local DB
+/data/*.db
+/data/*.sqlite
+/data/*.sqlite3
+/data/*.parquet
+/data/*.csv
+
+# Qdrant local storage (if mounted locally instead of docker volume)
+qdrant_storage/

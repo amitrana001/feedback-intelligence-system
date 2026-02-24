@@ -62,6 +62,10 @@ Key settings:
 pytest
 ```
 
+## Working rules
+- Do not merge directly to `main`.
+- Create a new branch, open a PR, and merge only after approval.
+
 ## API payloads
 
 ### POST /datasets/ingest

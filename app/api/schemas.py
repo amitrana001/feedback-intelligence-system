@@ -53,3 +53,94 @@ class QueryResponse(BaseModel):
     citations: List[Citation]
     evidence: List[EvidenceItem]
     refused: bool
+
+
+class SentimentReviewItem(BaseModel):
+    row_id: str
+    doc_id: str
+    text: str
+    rating: Optional[float] = None
+    confidence: float
+
+
+class SentimentInsightsResponse(BaseModel):
+    dataset_id: str
+    top_n: int
+    positive: List[SentimentReviewItem]
+    neutral: List[SentimentReviewItem]
+    negative: List[SentimentReviewItem]
+
+
+class ThemeRunRequest(BaseModel):
+    max_themes: int = 20
+    top_k_per_theme: int = 50
+    similarity_threshold: float = 0.35
+    w_count: float = 0.7
+    w_sim: float = 0.3
+
+
+class ThemeRunResponse(BaseModel):
+    run_id: Optional[str]
+    theme_count: int
+    theme_ids: List[str]
+
+
+class ThemeListItem(BaseModel):
+    theme_id: str
+    run_id: str
+    dataset_id: str
+    name: str
+    summary: str
+    priority_score: float
+    evidence_count: int
+    avg_similarity: float
+    supporting_row_ids_preview: List[str]
+    supporting_row_ids_count: int
+
+
+class ThemeEvidenceItem(BaseModel):
+    row_id: str
+    similarity: float
+    sentiment_label: Optional[str] = None
+    sentiment_confidence: Optional[float] = None
+    text: str
+
+
+class ThemeDetailResponse(BaseModel):
+    theme_id: str
+    run_id: str
+    dataset_id: str
+    name: str
+    summary: str
+    priority_score: float
+    evidence_count: int
+    avg_similarity: float
+    threshold: Optional[float] = None
+    top_k_per_theme: Optional[int] = None
+    w_count: Optional[float] = None
+    w_sim: Optional[float] = None
+    evidence: List[ThemeEvidenceItem]
+
+
+class ActionItemCreateRequest(BaseModel):
+    team_name: str
+    status: Optional[str] = "open"
+    priority_level: Optional[str] = "mid"
+
+
+class ActionItemPriorityUpdateRequest(BaseModel):
+    priority_level: str
+
+
+class ActionItemResponse(BaseModel):
+    action_item_id: str
+    dataset_id: str
+    theme_id: Optional[str]
+    title: str
+    description: str
+    team_name: str
+    priority_score: float
+    priority_level: str
+    evidence_row_ids: List[str]
+    status: str
+    created_at: str

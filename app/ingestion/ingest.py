@@ -6,7 +6,11 @@ import pandas as pd
 from sqlmodel import Session
 
 from app.core.config import get_settings
-from app.core.dependencies import get_embedding_provider, get_vector_store
+from app.core.dependencies import (
+    get_embedding_provider,
+    get_sentiment_provider,
+    get_vector_store,
+)
 from app.db.crud import add_chunks, add_document, create_dataset
 from app.db.models import Chunk, Document
 from app.ingestion.chunker import chunk_text
@@ -24,6 +28,7 @@ def ingest_dataset(file_bytes: bytes, dataset_name: str, session: Session) -> Di
 
     dataset = create_dataset(session, dataset_name, settings.store_raw_text)
     embedding_provider = get_embedding_provider()
+    sentiment_provider = get_sentiment_provider()
     vector_store = get_vector_store()
 
     errors: List[str] = []
@@ -42,6 +47,7 @@ def ingest_dataset(file_bytes: bytes, dataset_name: str, session: Session) -> Di
 
             combined = combine_title_text(title, text)
             redacted = redact_pii(combined)
+            sentiment = _safe_predict_sentiment(sentiment_provider, redacted)
 
             document = Document(
                 dataset_id=dataset.id,
@@ -51,6 +57,8 @@ def ingest_dataset(file_bytes: bytes, dataset_name: str, session: Session) -> Di
                 text_raw=combined if settings.store_raw_text else None,
                 rating=rating,
                 timestamp=timestamp,
+                sentiment_label=sentiment["label"],
+                sentiment_confidence=sentiment["confidence"],
             )
             document = add_document(session, document)
 
@@ -137,3 +145,10 @@ def _parse_timestamp(value: str) -> float | None:
         return datetime.fromisoformat(value).timestamp()
     except ValueError:
         return None
+
+
+def _safe_predict_sentiment(sentiment_provider, text: str) -> Dict[str, Any]:
+    try:
+        return sentiment_provider.predict(text)
+    except Exception:  # pylint: disable=broad-except
+        return {"label": "neutral", "confidence": 0.0}

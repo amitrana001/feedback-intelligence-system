@@ -17,6 +17,8 @@ class Settings:
     chunk_overlap: int
     store_raw_text: bool
     api_base_url: str
+    sentiment_model: str
+    sentiment_device: int
 
 
 def _get_bool(name: str, default: str) -> bool:
@@ -39,4 +41,9 @@ def get_settings() -> Settings:
         chunk_overlap=int(os.getenv("CHUNK_OVERLAP", "200")),
         store_raw_text=_get_bool("STORE_RAW_TEXT", "false"),
         api_base_url=os.getenv("API_BASE_URL", "http://localhost:8000"),
+        sentiment_model=os.getenv(
+            "SENTIMENT_MODEL",
+            "cardiffnlp/twitter-xlm-roberta-base-sentiment",
+        ),
+        sentiment_device=int(os.getenv("SENTIMENT_DEVICE", "-1")),
     )

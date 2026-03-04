@@ -1,4 +1,5 @@
 import os
+from sqlalchemy import text
 from sqlmodel import SQLModel, create_engine, Session
 
 from app.core.config import get_settings
@@ -18,6 +19,8 @@ def init_db() -> None:
     _ensure_db_dir()
     engine = get_engine()
     SQLModel.metadata.create_all(engine)
+    _migrate_document_table(engine)
+    _migrate_action_item_table(engine)
 
 
 def get_engine():
@@ -28,3 +31,36 @@ def get_session():
     engine = get_engine()
     with Session(engine) as session:
         yield session
+
+
+def _migrate_document_table(engine) -> None:
+    if not settings.db_url.startswith("sqlite"):
+        return
+    with engine.begin() as connection:
+        rows = connection.execute(text("PRAGMA table_info(document)")).fetchall()
+        existing_columns = {row[1] for row in rows}
+        if "sentiment_label" not in existing_columns:
+            connection.execute(
+                text("ALTER TABLE document ADD COLUMN sentiment_label VARCHAR")
+            )
+        if "sentiment_confidence" not in existing_columns:
+            connection.execute(
+                text("ALTER TABLE document ADD COLUMN sentiment_confidence FLOAT")
+            )
+
+
+def _migrate_action_item_table(engine) -> None:
+    if not settings.db_url.startswith("sqlite"):
+        return
+    with engine.begin() as connection:
+        tables = connection.execute(
+            text("SELECT name FROM sqlite_master WHERE type='table' AND name='actionitem'")
+        ).fetchall()
+        if not tables:
+            return
+        rows = connection.execute(text("PRAGMA table_info(actionitem)")).fetchall()
+        existing_columns = {row[1] for row in rows}
+        if "priority_level" not in existing_columns:
+            connection.execute(
+                text("ALTER TABLE actionitem ADD COLUMN priority_level VARCHAR DEFAULT 'mid'")
+            )

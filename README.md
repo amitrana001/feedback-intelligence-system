@@ -4,7 +4,7 @@ Local-first RAG system for ingesting feedback CSVs and exploring evidence-ground
 
 ## What is included
 - FastAPI backend with `/datasets/ingest`, `/datasets`, `/query`.
-- Streamlit UI with three tabs: Data Ingestion, Evidence Explorer, and Insights Dashboard.
+- Streamlit executive dashboard UI with sidebar navigation: Data Ingestion, Evidence Explorer, Insights Dashboard, Action Items, and Settings.
 - SQLite metadata store (SQLModel).
 - Qdrant vector store (docker-compose).
 - Ollama LLM + embeddings.
@@ -46,14 +46,40 @@ uvicorn app.main:app --reload
 streamlit run ui/app.py
 ```
 
+## Using the UI
+
+The UI is redesigned for a PM/leadership workflow with progressive disclosure and grounded outputs.
+
+1. **Data Ingestion**
+  - Upload a CSV, preview the first 5 rows, and ingest.
+  - Use **Dataset Library** cards to select or delete datasets.
+
+2. **Insights Dashboard**
+  - Review KPI cards (reviews, sentiment snapshot, themes, action items, top theme).
+  - **Thematic Insights**: sort/filter ranked themes, open details, review citations/evidence, and create action items.
+  - **Sentiment Insights**: compare Positive / Neutral / Negative example reviews side-by-side.
+  - **Action Items** tab: view compact prioritized backlog.
+
+3. **Evidence Explorer**
+  - Ask product questions in chat and inspect ranked evidence cards with citations.
+  - Use preset prompts for common workflows (notifications, crashes/performance, login/auth).
+
+4. **Action Items**
+  - Review a prioritized backlog-style list.
+  - Open item detail and update priority levels.
+
+5. **Settings (UI-only)**
+  - Set session-level defaults for evidence depth and sentiment sample size.
+
 ## Quick test
 Use the sample CSV at [data/sample_reviews.csv](data/sample_reviews.csv).
 
 1. Open the UI.
-2. Upload the sample CSV in Data Ingestion.
-3. Query in Evidence Explorer (e.g., "Which issues were most common?").
-4. Open Insights Dashboard → Sentiment Insights to view top sentiment rows.
-5. Open Insights Dashboard → Thematic Insights to run thematic analysis and create action items.
+2. Upload the sample CSV in Data Ingestion and run ingestion.
+3. Go to Insights Dashboard and click **Generate Insights**.
+4. In Thematic Insights, open a theme detail and create an action item.
+5. In Evidence Explorer, ask: "Which issues were most common?"
+6. In Action Items, verify prioritized backlog and update an item's priority.
 
 ## Configuration
 Copy `.env.example` to `.env` and adjust as needed.

@@ -11,6 +11,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.core.dependencies import (
+    get_bp_vector_store,
     get_embedding_provider,
     get_llm_provider,
     get_vector_store,
@@ -19,6 +20,7 @@ from app.db.crud import (
     add_theme_evidence,
     create_theme,
     get_latest_theme_run_id,
+    list_business_priorities,
     list_documents_by_dataset,
 )
 from app.db.models import Theme, ThemeEvidence
@@ -37,15 +39,19 @@ def run_thematic_analysis(
     similarity_threshold: float,
     w_count: float,
     w_sim: float,
+    product_name: str | None = None,
+    w_biz: float = 0.0,
 ) -> Dict[str, Any]:
     logger.info(
-        "thematic_run_start dataset_id=%s max_themes=%s top_k=%s threshold=%s w_count=%s w_sim=%s",
+        "thematic_run_start dataset_id=%s max_themes=%s top_k=%s threshold=%s w_count=%s w_sim=%s product_name=%s w_biz=%s",
         dataset_id,
         max_themes,
         top_k_per_theme,
         similarity_threshold,
         w_count,
         w_sim,
+        product_name,
+        w_biz,
     )
     documents = list_documents_by_dataset(session, dataset_id)
     if not documents:
@@ -151,10 +157,45 @@ def run_thematic_analysis(
                 "evidence": evidence_rows,
                 "evidence_count": evidence_count,
                 "avg_similarity": avg_similarity,
+                "query_embedding": query_embedding,
             }
         )
 
-    scored_rows = build_theme_priority_records(theme_rows, w_count=w_count, w_sim=w_sim)
+    # --- Business-scoped scoring (when product_name is provided) ---
+    if product_name:
+        bp_vector_store = get_bp_vector_store()
+        bp_records = list_business_priorities(session, product_name)
+        bp_names = {bp.id: bp.priority_name for bp in bp_records}
+
+        for theme_row in theme_rows:
+            qvec = theme_row["query_embedding"]
+            bp_results = bp_vector_store.search(
+                query_vector=qvec,
+                top_k=max(len(bp_records), 10),
+                product_name=product_name,
+            )
+            per_bp_sims: List[Dict[str, Any]] = []
+            for hit in bp_results:
+                payload = getattr(hit, "payload", None) or {}
+                bp_id = payload.get("business_priority_id")
+                bp_name = bp_names.get(bp_id, payload.get("priority_name", "unknown"))
+                sim = float(getattr(hit, "score", 0.0) or 0.0)
+                per_bp_sims.append({"priority_name": bp_name, "similarity_score": round(sim, 4)})
+
+            per_bp_sims.sort(key=lambda x: -x["similarity_score"])
+            biz_avg = mean(s["similarity_score"] for s in per_bp_sims) if per_bp_sims else 0.0
+            theme_row["theme_evidence_similarity_avg"] = theme_row["avg_similarity"]
+            theme_row["theme_business_scope_similarity_avg"] = round(biz_avg, 4)
+            theme_row["business_priority_similarities"] = per_bp_sims
+
+        logger.info(
+            "thematic_business_scoring_complete dataset_id=%s product=%s bp_count=%s",
+            dataset_id,
+            product_name,
+            len(bp_records),
+        )
+
+    scored_rows = build_theme_priority_records(theme_rows, w_count=w_count, w_sim=w_sim, w_biz=w_biz)
     run_id = uuid4_str()
 
     settings_blob = json.dumps(
@@ -163,6 +204,8 @@ def run_thematic_analysis(
             "similarity_threshold": similarity_threshold,
             "w_count": w_count,
             "w_sim": w_sim,
+            "w_biz": w_biz,
+            "product_name": product_name,
             "embedding_model": settings.ollama_embed_model,
             "prompt_hash": prompt_hash,
         }
@@ -178,6 +221,14 @@ def run_thematic_analysis(
             priority_score=row["priority_score"],
             evidence_count=row["evidence_count"],
             avg_similarity=row["avg_similarity"],
+            scoped_product_name=product_name,
+            theme_evidence_similarity_avg=row.get("theme_evidence_similarity_avg"),
+            theme_business_scope_similarity_avg=row.get("theme_business_scope_similarity_avg"),
+            business_priority_similarities_json=(
+                json.dumps(row["business_priority_similarities"])
+                if row.get("business_priority_similarities") is not None
+                else None
+            ),
             settings_json=settings_blob,
         )
         theme_model = create_theme(session, theme_model)
@@ -240,7 +291,7 @@ def group_row_evidence(
 
 
 def build_theme_priority_records(
-    rows: Sequence[Dict[str, Any]], w_count: float, w_sim: float
+    rows: Sequence[Dict[str, Any]], w_count: float, w_sim: float, w_biz: float = 0.0
 ) -> List[Dict[str, Any]]:
     max_evidence_count = max((row["evidence_count"] for row in rows), default=0)
     max_evidence_count = max(max_evidence_count, 1)
@@ -249,12 +300,15 @@ def build_theme_priority_records(
     for row in rows:
         count_norm = float(row["evidence_count"]) / float(max_evidence_count)
         sim_norm = float(row["avg_similarity"])
-        priority = 100.0 * ((w_count * count_norm) + (w_sim * sim_norm))
+        biz_norm = float(row.get("theme_business_scope_similarity_avg", 0.0) or 0.0)
+        raw = 100.0 * ((w_count * count_norm) + (w_sim * sim_norm) + (w_biz * biz_norm))
+        priority = min(100.0, max(0.0, raw))
         scored.append(
             {
                 **row,
                 "count_norm": count_norm,
                 "sim_norm": sim_norm,
+                "biz_norm": biz_norm,
                 "priority_score": round(priority, 4),
             }
         )

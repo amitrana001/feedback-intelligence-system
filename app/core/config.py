@@ -19,6 +19,10 @@ class Settings:
     api_base_url: str
     sentiment_model: str
     sentiment_device: int
+    openai_api_key: str
+    openai_model: str
+    gemini_api_key: str
+    gemini_model: str
 
 
 def _get_bool(name: str, default: str) -> bool:
@@ -46,4 +50,8 @@ def get_settings() -> Settings:
             "cardiffnlp/twitter-xlm-roberta-base-sentiment",
         ),
         sentiment_device=int(os.getenv("SENTIMENT_DEVICE", "-1")),
+        openai_api_key=os.getenv("OPENAI_API_KEY", ""),
+        openai_model=os.getenv("OPENAI_MODEL", "gpt-4o"),
+        gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
     )

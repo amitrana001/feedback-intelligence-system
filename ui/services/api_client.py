@@ -105,10 +105,71 @@ def clear_action_items(dataset_id: str) -> dict[str, Any]:
     return _parse_response(response)
 
 
+def delete_action_item(action_item_id: str) -> dict[str, Any]:
+    response = requests.delete(f"{API_BASE_URL}/action-items/{action_item_id}", timeout=60)
+    return _parse_response(response)
+
+
 def update_action_item_priority(action_item_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     response = requests.patch(
         f"{API_BASE_URL}/action-items/{action_item_id}/priority",
         json=payload,
         timeout=60,
+    )
+    return _parse_response(response)
+
+
+# ---------------------------------------------------------------------------
+# Business Scoping
+# ---------------------------------------------------------------------------
+
+
+def extract_business_priorities(payload: dict[str, Any]) -> dict[str, Any]:
+    response = requests.post(
+        f"{API_BASE_URL}/business-scoping/extract",
+        json=payload,
+        timeout=300,
+    )
+    return _parse_response(response)
+
+
+def list_business_priorities(product_name: str) -> list[dict[str, Any]]:
+    response = requests.get(
+        f"{API_BASE_URL}/business-scoping/priorities",
+        params={"product_name": product_name},
+        timeout=30,
+    )
+    return _parse_response(response)
+
+
+def create_business_priority(payload: dict[str, Any]) -> dict[str, Any]:
+    response = requests.post(
+        f"{API_BASE_URL}/business-scoping/priorities",
+        json=payload,
+        timeout=60,
+    )
+    return _parse_response(response)
+
+
+def update_business_priority(priority_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    response = requests.patch(
+        f"{API_BASE_URL}/business-scoping/priorities/{priority_id}",
+        json=payload,
+        timeout=60,
+    )
+    return _parse_response(response)
+
+
+def delete_business_priority(priority_id: str) -> dict[str, Any]:
+    response = requests.delete(
+        f"{API_BASE_URL}/business-scoping/priorities/{priority_id}",
+        timeout=60,
+    )
+    return _parse_response(response)
+
+
+def list_scoped_products() -> list[str]:
+    response = requests.get(
+        f"{API_BASE_URL}/business-scoping/products", timeout=30
     )
     return _parse_response(response)

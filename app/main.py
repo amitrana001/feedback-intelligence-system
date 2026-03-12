@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes.datasets import router as datasets_router
 from app.api.routes.query import router as query_router
 from app.api.routes.themes import router as themes_router
+from app.api.routes.business_scoping import router as business_scoping_router
 from app.core.config import get_settings
 from app.db.session import init_db
 
@@ -35,3 +36,4 @@ def on_startup() -> None:
 app.include_router(datasets_router, tags=["datasets"])
 app.include_router(query_router, tags=["query"])
 app.include_router(themes_router, tags=["themes"])
+app.include_router(business_scoping_router, tags=["business-scoping"])

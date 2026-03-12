@@ -1,102 +1,229 @@
-# Feedback Intelligence (Sprint 1 + Sprint 2)
+# Feedback Intelligence System
 
-Local-first RAG system for ingesting feedback CSVs and exploring evidence-grounded answers.
+A local-first, RAG-powered platform for ingesting customer feedback, extracting actionable themes, and aligning insights with business priorities — built for product managers and leadership teams.
 
-## What is included
-- FastAPI backend with `/datasets/ingest`, `/datasets`, `/query`.
-- Streamlit executive dashboard UI with sidebar navigation: Data Ingestion, Evidence Explorer, Insights Dashboard, Action Items, and Settings.
-- SQLite metadata store (SQLModel).
-- Qdrant vector store (docker-compose).
-- Ollama LLM + embeddings.
-- Hugging Face sentiment analysis using `cardiffnlp/twitter-xlm-roberta-base-sentiment`.
-- LLM-driven thematic analysis with grounded evidence mapping and action item generation.
-- Basic tests for PII redaction, chunker, and retrieval.
+![System Architecture](images/architecture.png)
 
-## Setup
+---
 
-### 1) Create environment and install dependencies
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Using the Application](#using-the-application)
+- [Configuration](#configuration)
+- [Testing](#testing)
+
+---
+
+## Overview
+
+Feedback Intelligence System transforms unstructured customer reviews into structured, evidence-grounded insights. It combines retrieval-augmented generation (RAG), sentiment analysis, and LLM-driven thematic extraction to surface priorities that matter — with full traceability back to source evidence.
+
+---
+
+## Key Features
+
+| Capability | Description |
+|---|---|
+| **Data Ingestion** | Upload CSV datasets with automatic chunking, PII redaction, embedding generation, and sentiment classification. |
+| **Thematic Analysis** | LLM-driven theme extraction with configurable scoring weights for evidence count, similarity, and business alignment. |
+| **Business Scoping** | Extract and manage business priorities per product/company (via OpenAI or Gemini), then score themes against those priorities using vector similarity. |
+| **Priority Scoring** | Composite priority scores normalized to 0–100 with auto-derived priority levels (Critical, High, Medium, Low). |
+| **Sentiment Analysis** | Per-review sentiment classification (positive, neutral, negative) using a Hugging Face transformer model, with color-coded visualization. |
+| **Evidence Explorer** | RAG-powered Q&A interface with citation-backed answers and ranked evidence cards. |
+| **Action Item Management** | Create, prioritize, and manage action items linked to themes and supporting evidence. |
+| **Inline Theme Details** | Expand theme details directly inline with business-alignment breakdowns, evidence tables, and action item creation. |
+
+---
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| **Backend API** | FastAPI, Uvicorn |
+| **Frontend** | Streamlit (multi-page app) |
+| **Database** | SQLite via SQLModel |
+| **Vector Store** | Qdrant (Docker) |
+| **LLM** | Ollama (llama3.2) — local inference |
+| **Embeddings** | Ollama (nomic-embed-text) |
+| **Sentiment Model** | HuggingFace `cardiffnlp/twitter-xlm-roberta-base-sentiment` |
+| **Business Scoping LLM** | OpenAI GPT-4 (primary), Google Gemini (fallback) |
+| **Language** | Python 3.11 |
+
+---
+
+## Project Structure
+
+```
+├── app/
+│   ├── api/                  # FastAPI routes and Pydantic schemas
+│   │   ├── routes/
+│   │   │   ├── datasets.py   # Dataset ingestion and listing
+│   │   │   ├── query.py      # RAG query endpoint
+│   │   │   ├── themes.py     # Thematic analysis, action items
+│   │   │   └── business_scoping.py  # Business priority CRUD
+│   │   └── schemas.py        # Request/response models
+│   ├── core/                 # Configuration and dependency injection
+│   ├── db/                   # SQLModel models, CRUD operations, session
+│   ├── embeddings/           # Embedding providers (Ollama, HF stub)
+│   ├── ingestion/            # CSV parsing, chunking, cleaning, PII redaction
+│   ├── insights/             # Sentiment analysis, thematic extraction, scoring
+│   ├── llm/                  # LLM providers (Ollama, OpenAI, Gemini)
+│   ├── qdrant/               # Qdrant vector store client and schemas
+│   ├── rag/                  # Retrieval, prompt construction, answer generation
+│   ├── services/             # Business scoping service
+│   └── utils/                # ID generation, text utilities, URL fetching
+├── ui/
+│   ├── System_Overview.py    # Streamlit entry point
+│   ├── pages/
+│   │   ├── 1_Data_Ingestion.py
+│   │   ├── 2_Business_Scoping.py
+│   │   ├── 3_Evidence_Explorer.py
+│   │   ├── 4_Insights_Dashboard.py
+│   │   ├── 5_Action_Items.py
+│   │   └── 6_Settings.py
+│   ├── components/           # Shared UI formatters and layout helpers
+│   ├── services/             # API client and caching layer
+│   └── state/                # Session state management
+├── data/                     # Sample datasets
+├── tests/                    # Unit and integration tests
+├── agent_instructions/       # LLM prompt templates
+├── docker-compose.yml        # Qdrant service definition
+├── requirements.txt
+└── .env.example              # Environment variable template
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.11+
+- Docker (for Qdrant)
+- Ollama installed locally
+- OpenAI API key (for business scoping; Gemini API key optional as fallback)
+
+### 1. Install Dependencies
+
 ```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
+conda create -n fis python=3.11 -y
+conda activate fis
 pip install -r requirements.txt
 ```
 
-### 2) Start Qdrant
+### 2. Start Qdrant
+
 ```bash
 docker compose up -d
 ```
 
-### 3) Pull Ollama models
+### 3. Pull Ollama Models
+
 ```bash
 ollama pull llama3.2
 ollama pull nomic-embed-text
 ```
 
-### 3b) Sentiment model notes
-The first ingestion run that computes sentiment may download the Hugging Face model:
-`cardiffnlp/twitter-xlm-roberta-base-sentiment`
+> **Note:** The first ingestion run will also download the HuggingFace sentiment model (`cardiffnlp/twitter-xlm-roberta-base-sentiment`) automatically.
 
-### 4) Run the API
+### 4. Configure Environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` to add your API keys and adjust settings as needed.
+
+### 5. Start the API Server
+
 ```bash
 uvicorn app.main:app --reload
 ```
 
-### 5) Run the UI
+### 6. Start the UI
+
 ```bash
-streamlit run ui/app.py
+streamlit run ui/System_Overview.py
 ```
 
-## Using the UI
+---
 
-The UI is redesigned for a PM/leadership workflow with progressive disclosure and grounded outputs.
+## Using the Application
 
-1. **Data Ingestion**
-  - Upload a CSV, preview the first 5 rows, and ingest.
-  - Use **Dataset Library** cards to select or delete datasets.
+### Data Ingestion
+Upload a CSV file containing customer reviews. The system automatically chunks text, redacts PII, generates embeddings, and classifies sentiment for each review.
 
-2. **Insights Dashboard**
-  - Review KPI cards (reviews, sentiment snapshot, themes, action items, top theme).
-  - **Thematic Insights**: sort/filter ranked themes, open details, review citations/evidence, and create action items.
-  - **Sentiment Insights**: compare Positive / Neutral / Negative example reviews side-by-side.
-  - **Action Items** tab: view compact prioritized backlog.
+### Business Scoping
+Enter a product or company name to extract business priorities using an LLM. Priorities are stored in both the relational database and a dedicated vector collection. Use the filter dropdown to browse individual priorities, and edit or delete them as needed.
 
-3. **Evidence Explorer**
-  - Ask product questions in chat and inspect ranked evidence cards with citations.
-  - Use preset prompts for common workflows (notifications, crashes/performance, login/auth).
+### Insights Dashboard
 
-4. **Action Items**
-  - Review a prioritized backlog-style list.
-  - Open item detail and update priority levels.
+- **Thematic Insights** — Generate themes with configurable scoring parameters. Each theme displays a normalized priority score (0–100), an auto-derived priority level, evidence count, and similarity metrics. When business scoping is active, additional columns show average evidence and business-priority similarity. Click **View details** to expand inline with full evidence, business-alignment breakdown, and action item creation.
+- **Sentiment Insights** — View top positive, neutral, and negative reviews side-by-side with color-coded cards (green, yellow, red).
+- **Action Items** — Review a prioritized backlog. Expand details, update priority levels, or delete individual items.
 
-5. **Settings (UI-only)**
-  - Set session-level defaults for evidence depth and sentiment sample size.
+### Evidence Explorer
+Ask natural-language questions about your feedback data. The RAG pipeline retrieves relevant evidence chunks, ranks them by similarity, and generates a grounded answer with citations.
 
-## Quick test
-Use the sample CSV at [data/sample_reviews.csv](data/sample_reviews.csv).
+### Settings
+Configure session-level defaults for evidence depth and sentiment sample size.
 
-1. Open the UI.
-2. Upload the sample CSV in Data Ingestion and run ingestion.
-3. Go to Insights Dashboard and click **Generate Insights**.
-4. In Thematic Insights, open a theme detail and create an action item.
-5. In Evidence Explorer, ask: "Which issues were most common?"
-6. In Action Items, verify prioritized backlog and update an item's priority.
+---
 
 ## Configuration
-Copy `.env.example` to `.env` and adjust as needed.
 
-Key settings:
-- `OLLAMA_LLM_MODEL` (default: `llama3.2`)
-- `OLLAMA_EMBED_MODEL` (default: `nomic-embed-text`)
-- `QDRANT_URL` (default: `http://localhost:6333`)
-- `DB_URL` (default: `sqlite:///./data/app.db`)
-- `STORE_RAW_TEXT` (default: `false`)
-- `SENTIMENT_MODEL` (default: `cardiffnlp/twitter-xlm-roberta-base-sentiment`)
-- `SENTIMENT_DEVICE` (default: `-1` for CPU)
+Copy `.env.example` to `.env` and adjust values as needed.
 
-## Tests
+| Variable | Default | Description |
+|---|---|---|
+| `OLLAMA_LLM_MODEL` | `llama3.2` | Local LLM for theme extraction and RAG |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Embedding model for vector search |
+| `QDRANT_URL` | `http://localhost:6333` | Qdrant server endpoint |
+| `DB_URL` | `sqlite:///./data/app.db` | SQLite database path |
+| `STORE_RAW_TEXT` | `false` | Whether to persist raw review text in the database |
+| `SENTIMENT_MODEL` | `cardiffnlp/twitter-xlm-roberta-base-sentiment` | HuggingFace sentiment model |
+| `SENTIMENT_DEVICE` | `-1` | Torch device (`-1` for CPU, `0` for GPU) |
+| `OPENAI_API_KEY` | — | OpenAI API key for business priority extraction |
+| `OPENAI_MODEL` | `gpt-4` | OpenAI model for business scoping |
+| `GEMINI_API_KEY` | — | Google Gemini API key (fallback) |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model for business scoping |
+| `API_BASE_URL` | `http://localhost:8000` | Backend API URL used by the UI |
+
+---
+
+## Testing
+
+Run the test suite:
+
 ```bash
-pytest
+pytest tests/ -q
 ```
+
+Test coverage includes:
+- PII redaction
+- Text chunking
+- Data ingestion and sentiment classification
+- Sentiment provider behavior
+- Thematic priority scoring and normalization
+- Evidence retrieval
+- Action item creation
+
+---
+
+## Sample Data
+
+A sample dataset is provided at [`data/sample_reviews.csv`](data/sample_reviews.csv) for quick evaluation.
+
+1. Upload the CSV via **Data Ingestion**.
+2. Navigate to **Insights Dashboard** and click **Generate Insights**.
+3. Explore themes, expand details, and create action items.
+4. Use **Evidence Explorer** to ask questions like _"What are the most common complaints?"_
+5. Optionally, set up **Business Scoping** for a product to see business-aligned scoring.
 
 ## Working rules
 - Do not merge directly to `main`.

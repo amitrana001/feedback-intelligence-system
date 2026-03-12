@@ -48,6 +48,10 @@ class Theme(SQLModel, table=True):
     priority_score: float = 0.0
     evidence_count: int = 0
     avg_similarity: float = 0.0
+    scoped_product_name: Optional[str] = Field(default=None, index=True)
+    theme_evidence_similarity_avg: Optional[float] = None
+    theme_business_scope_similarity_avg: Optional[float] = None
+    business_priority_similarities_json: Optional[str] = Field(default=None)
     settings_json: str
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -77,3 +81,17 @@ class ActionItem(SQLModel, table=True):
     evidence_row_ids_json: str
     status: str = Field(default="open", index=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class BusinessPriority(SQLModel, table=True):
+    id: str = Field(default_factory=uuid4_str, primary_key=True)
+    product_name: str = Field(index=True)
+    priority_name: str
+    priority_description: str
+    references_json: str = Field(default="[]")
+    source_type: str = Field(default="auto", index=True)
+    extraction_run_id: Optional[str] = Field(default=None, index=True)
+    embedding_status: str = Field(default="pending")
+    is_active: bool = Field(default=True, index=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

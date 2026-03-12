@@ -9,6 +9,7 @@ from app.api.schemas import (
     ActionItemCreateRequest,
     ActionItemPriorityUpdateRequest,
     ActionItemResponse,
+    BusinessPrioritySimilarityItem,
     ThemeDetailResponse,
     ThemeEvidenceItem,
     ThemeListItem,
@@ -18,6 +19,7 @@ from app.api.schemas import (
 from app.db.crud import (
     clear_action_items,
     create_action_item_from_theme,
+    delete_action_item,
     get_action_item,
     get_latest_theme_run_id,
     get_theme,
@@ -30,6 +32,21 @@ from app.db.session import get_session
 from app.insights.thematic import run_thematic_analysis
 
 logger = logging.getLogger(__name__)
+
+# Threshold-based priority level mapping
+_PRIORITY_THRESHOLDS = [
+    (90, "Critical"),
+    (80, "High"),
+    (50, "Medium"),
+]
+_PRIORITY_DEFAULT = "Low"
+
+
+def _priority_level(score: float) -> str:
+    for threshold, label in _PRIORITY_THRESHOLDS:
+        if score >= threshold:
+            return label
+    return _PRIORITY_DEFAULT
 
 router = APIRouter()
 
@@ -55,6 +72,8 @@ def run_themes_route(
         similarity_threshold=request.similarity_threshold,
         w_count=request.w_count,
         w_sim=request.w_sim,
+        product_name=request.product_name,
+        w_biz=request.w_biz,
     )
     logger.info(
         "api_theme_run_complete dataset_id=%s run_id=%s theme_count=%s",
@@ -85,8 +104,12 @@ def list_themes_route(dataset_id: str, session: Session = Depends(get_session)):
                 name=theme.name,
                 summary=theme.summary,
                 priority_score=theme.priority_score,
+                priority_level=_priority_level(theme.priority_score),
                 evidence_count=theme.evidence_count,
                 avg_similarity=theme.avg_similarity,
+                scoped_product_name=theme.scoped_product_name,
+                theme_evidence_similarity_avg=theme.theme_evidence_similarity_avg,
+                theme_business_scope_similarity_avg=theme.theme_business_scope_similarity_avg,
                 supporting_row_ids_preview=preview,
                 supporting_row_ids_count=len(row_ids),
             )
@@ -107,6 +130,14 @@ def theme_detail_route(theme_id: str, session: Session = Depends(get_session)):
     except json.JSONDecodeError:
         parsed_settings = {}
 
+    bp_sims = None
+    if theme.business_priority_similarities_json:
+        try:
+            raw_sims = json.loads(theme.business_priority_similarities_json)
+            bp_sims = [BusinessPrioritySimilarityItem(**s) for s in raw_sims]
+        except (json.JSONDecodeError, TypeError):
+            bp_sims = None
+
     return ThemeDetailResponse(
         theme_id=theme.id,
         run_id=theme.run_id,
@@ -114,12 +145,18 @@ def theme_detail_route(theme_id: str, session: Session = Depends(get_session)):
         name=theme.name,
         summary=theme.summary,
         priority_score=theme.priority_score,
+        priority_level=_priority_level(theme.priority_score),
         evidence_count=theme.evidence_count,
         avg_similarity=theme.avg_similarity,
+        scoped_product_name=theme.scoped_product_name,
+        theme_evidence_similarity_avg=theme.theme_evidence_similarity_avg,
+        theme_business_scope_similarity_avg=theme.theme_business_scope_similarity_avg,
+        business_priority_similarities=bp_sims,
         threshold=parsed_settings.get("similarity_threshold"),
         top_k_per_theme=parsed_settings.get("top_k_per_theme"),
         w_count=parsed_settings.get("w_count"),
         w_sim=parsed_settings.get("w_sim"),
+        w_biz=parsed_settings.get("w_biz"),
         evidence=[
             ThemeEvidenceItem(
                 row_id=item.row_id,
@@ -244,6 +281,17 @@ def clear_action_items_route(dataset_id: str, session: Session = Depends(get_ses
         deleted_count,
     )
     return {"dataset_id": dataset_id, "deleted_count": deleted_count}
+
+
+@router.delete("/action-items/{action_item_id}")
+def delete_action_item_route(
+    action_item_id: str, session: Session = Depends(get_session)
+):
+    deleted = delete_action_item(session, action_item_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Action item not found")
+    logger.info("api_action_item_deleted action_item_id=%s", action_item_id)
+    return {"action_item_id": action_item_id, "deleted": True}
 
 
 @router.patch(

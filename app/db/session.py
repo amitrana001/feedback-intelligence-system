@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlmodel import SQLModel, create_engine, Session
 
 from app.core.config import get_settings
+from app.db.models import BusinessPriority  # noqa: F401 — ensure table is registered
 
 settings = get_settings()
 
@@ -21,6 +22,7 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     _migrate_document_table(engine)
     _migrate_action_item_table(engine)
+    _migrate_theme_table(engine)
 
 
 def get_engine():
@@ -64,3 +66,27 @@ def _migrate_action_item_table(engine) -> None:
             connection.execute(
                 text("ALTER TABLE actionitem ADD COLUMN priority_level VARCHAR DEFAULT 'mid'")
             )
+
+
+def _migrate_theme_table(engine) -> None:
+    if not settings.db_url.startswith("sqlite"):
+        return
+    with engine.begin() as connection:
+        tables = connection.execute(
+            text("SELECT name FROM sqlite_master WHERE type='table' AND name='theme'")
+        ).fetchall()
+        if not tables:
+            return
+        rows = connection.execute(text("PRAGMA table_info(theme)")).fetchall()
+        existing_columns = {row[1] for row in rows}
+        new_columns = {
+            "scoped_product_name": "VARCHAR",
+            "theme_evidence_similarity_avg": "FLOAT",
+            "theme_business_scope_similarity_avg": "FLOAT",
+            "business_priority_similarities_json": "TEXT",
+        }
+        for col_name, col_type in new_columns.items():
+            if col_name not in existing_columns:
+                connection.execute(
+                    text(f"ALTER TABLE theme ADD COLUMN {col_name} {col_type}")
+                )

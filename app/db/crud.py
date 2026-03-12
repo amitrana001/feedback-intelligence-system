@@ -3,7 +3,7 @@ from typing import Iterable, List, Optional
 
 from sqlmodel import Session, select, delete
 
-from app.db.models import ActionItem, Chunk, Dataset, Document, Theme, ThemeEvidence
+from app.db.models import ActionItem, BusinessPriority, Chunk, Dataset, Document, Theme, ThemeEvidence
 
 
 def create_dataset(session: Session, name: str, store_raw_text: bool) -> Dataset:
@@ -179,6 +179,15 @@ def clear_action_items(session: Session, dataset_id: str) -> int:
     return len(rows)
 
 
+def delete_action_item(session: Session, action_item_id: str) -> bool:
+    row = get_action_item(session, action_item_id)
+    if not row:
+        return False
+    session.delete(row)
+    session.commit()
+    return True
+
+
 def update_action_item_priority(
     session: Session, action_item_id: str, priority_level: str
 ) -> Optional[ActionItem]:
@@ -190,3 +199,99 @@ def update_action_item_priority(
     session.commit()
     session.refresh(row)
     return row
+
+
+# ---------------------------------------------------------------------------
+# Business Priority CRUD
+# ---------------------------------------------------------------------------
+
+
+def create_business_priority(
+    session: Session, priority: BusinessPriority
+) -> BusinessPriority:
+    session.add(priority)
+    session.commit()
+    session.refresh(priority)
+    return priority
+
+
+def bulk_create_business_priorities(
+    session: Session, priorities: List[BusinessPriority]
+) -> List[BusinessPriority]:
+    if not priorities:
+        return []
+    session.add_all(priorities)
+    session.commit()
+    for p in priorities:
+        session.refresh(p)
+    return priorities
+
+
+def list_business_priorities(
+    session: Session, product_name: str, active_only: bool = True
+) -> List[BusinessPriority]:
+    statement = select(BusinessPriority).where(
+        BusinessPriority.product_name == product_name
+    )
+    if active_only:
+        statement = statement.where(BusinessPriority.is_active == True)  # noqa: E712
+    statement = statement.order_by(
+        BusinessPriority.created_at.desc(), BusinessPriority.priority_name.asc()
+    )
+    return list(session.exec(statement).all())
+
+
+def get_business_priority(
+    session: Session, priority_id: str
+) -> Optional[BusinessPriority]:
+    return session.get(BusinessPriority, priority_id)
+
+
+def update_business_priority(
+    session: Session,
+    priority_id: str,
+    *,
+    priority_name: Optional[str] = None,
+    priority_description: Optional[str] = None,
+    references_json: Optional[str] = None,
+    source_type: Optional[str] = None,
+    embedding_status: Optional[str] = None,
+) -> Optional[BusinessPriority]:
+    row = get_business_priority(session, priority_id)
+    if not row:
+        return None
+    if priority_name is not None:
+        row.priority_name = priority_name
+    if priority_description is not None:
+        row.priority_description = priority_description
+    if references_json is not None:
+        row.references_json = references_json
+    if source_type is not None:
+        row.source_type = source_type
+    if embedding_status is not None:
+        row.embedding_status = embedding_status
+    from datetime import datetime
+    row.updated_at = datetime.utcnow()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def delete_business_priority(session: Session, priority_id: str) -> bool:
+    row = get_business_priority(session, priority_id)
+    if not row:
+        return False
+    row.is_active = False
+    from datetime import datetime
+    row.updated_at = datetime.utcnow()
+    session.add(row)
+    session.commit()
+    return True
+
+
+def list_product_names(session: Session) -> List[str]:
+    statement = select(BusinessPriority.product_name).where(
+        BusinessPriority.is_active == True  # noqa: E712
+    ).distinct()
+    return list(session.exec(statement).all())

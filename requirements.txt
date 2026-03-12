@@ -11,3 +11,6 @@ pytest>=8.2.0
 transformers>=4.48.0
 torch>=2.2.0
 sentencepiece>=0.2.0
+openai>=1.30.0
+google-genai>=1.0.0
+beautifulsoup4>=4.12.0

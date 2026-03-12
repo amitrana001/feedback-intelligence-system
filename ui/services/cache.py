@@ -39,3 +39,13 @@ def cached_action_item_detail(action_item_id: str) -> dict[str, Any]:
 
 def invalidate_all_cache() -> None:
     st.cache_data.clear()
+
+
+@st.cache_data(ttl=30)
+def cached_business_priorities(product_name: str) -> list[dict[str, Any]]:
+    return api_client.list_business_priorities(product_name)
+
+
+@st.cache_data(ttl=30)
+def cached_scoped_products() -> list[str]:
+    return api_client.list_scoped_products()

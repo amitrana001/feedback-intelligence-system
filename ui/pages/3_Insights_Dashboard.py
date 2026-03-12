@@ -17,6 +17,7 @@ from ui.services.cache import (
     cached_datasets,
     cached_action_items,
     cached_action_item_detail,
+    cached_scoped_products,
     cached_sentiment_insights,
     cached_theme_detail,
     cached_themes,
@@ -74,6 +75,31 @@ sb_w_sim = st.sidebar.slider(
     step=0.05,
     help="Weight given to avg similarity when scoring priority.",
 )
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("### Business Scoping (optional)")
+try:
+    _scoped_products = cached_scoped_products()
+except ApiError:
+    _scoped_products = []
+_product_options = [""] + _scoped_products
+sb_product_name = st.sidebar.selectbox(
+    "Scoped product",
+    options=_product_options,
+    index=0,
+    format_func=lambda x: "— None —" if x == "" else x,
+    help="Select a product to score themes against its business priorities.",
+)
+sb_w_biz = st.sidebar.slider(
+    "Business weight (w_biz)",
+    min_value=0.0,
+    max_value=1.0,
+    value=float(get_theme_param("w_biz", 0.0)),
+    step=0.05,
+    help="Weight given to business-priority alignment. Only applies when a product is selected.",
+    disabled=not sb_product_name,
+)
+
 run_clicked = st.sidebar.button("Generate Insights", use_container_width=True)
 
 # Persist sidebar values into session state
@@ -82,6 +108,7 @@ set_theme_param("top_k_per_theme", sb_top_k)
 set_theme_param("similarity_threshold", sb_sim_thresh)
 set_theme_param("w_count", sb_w_count)
 set_theme_param("w_sim", sb_w_sim)
+set_theme_param("w_biz", sb_w_biz)
 
 # --------------- Main body ---------------
 if not dataset_id:
@@ -128,6 +155,9 @@ if run_clicked:
         "w_count": sb_w_count,
         "w_sim": sb_w_sim,
     }
+    if sb_product_name:
+        payload["product_name"] = sb_product_name
+        payload["w_biz"] = sb_w_biz
     try:
         with st.spinner("Generating themes and priorities..."):
             result = run_thematic_analysis(dataset_id, payload)
@@ -161,17 +191,29 @@ with tab_theme:
     ]
     filtered.sort(key=lambda item: item.get(sort_key, 0), reverse=True)
 
+    # Detect whether current themes have business scoping
+    _is_scoped = any(t.get("scoped_product_name") for t in filtered) if filtered else False
+
     if not filtered:
         render_empty_state("No themes generated yet")
     else:
         for item in filtered:
             with st.container(border=True):
-                a, b, c, d = st.columns([2.2, 1, 1, 1])
-                a.markdown(f"**{item.get('name')}**")
-                a.caption(truncate(item.get("summary", ""), 120))
-                b.metric("Priority", score(item.get("priority_score")))
-                c.metric("Evidence", f"{int(item.get('evidence_count', 0))}")
-                d.metric("Avg sim", score(item.get("avg_similarity"), 3))
+                if _is_scoped:
+                    a, b, c, d, e = st.columns([2.2, 0.8, 0.9, 0.9, 0.9])
+                    a.markdown(f"**{item.get('name')}**")
+                    a.caption(truncate(item.get("summary", ""), 120))
+                    b.metric("Priority", score(item.get("priority_score")))
+                    c.metric("Evidence", f"{int(item.get('evidence_count', 0))}")
+                    d.metric("Avg Evidence Similarity", score(item.get("theme_evidence_similarity_avg") or item.get("avg_similarity"), 3))
+                    e.metric("Avg Business Similarity", score(item.get("theme_business_scope_similarity_avg"), 3))
+                else:
+                    a, b, c, d = st.columns([2.2, 1, 1, 1])
+                    a.markdown(f"**{item.get('name')}**")
+                    a.caption(truncate(item.get("summary", ""), 120))
+                    b.metric("Priority", score(item.get("priority_score")))
+                    c.metric("Evidence", f"{int(item.get('evidence_count', 0))}")
+                    d.metric("Avg sim", score(item.get("avg_similarity"), 3))
                 if st.button("View details", key=f"detail_theme_{item['theme_id']}"):
                     st.session_state["selected_theme_id"] = item["theme_id"]
 
@@ -186,6 +228,31 @@ with tab_theme:
             p1.metric("Priority score", score(detail.get("priority_score")))
             p2.metric("Evidence count", f"{int(detail.get('evidence_count', 0))}")
             p3.metric("Avg similarity", score(detail.get("avg_similarity"), 3))
+
+            # --- Business-alignment detail section ---
+            if detail.get("scoped_product_name"):
+                st.markdown("---")
+                st.markdown(f"#### Business Alignment — {detail.get('scoped_product_name')}")
+                ba1, ba2 = st.columns(2)
+                ba1.metric(
+                    "Avg Evidence Similarity",
+                    score(detail.get("theme_evidence_similarity_avg") or detail.get("avg_similarity"), 3),
+                )
+                ba2.metric(
+                    "Avg Business Similarity",
+                    score(detail.get("theme_business_scope_similarity_avg"), 3),
+                )
+                bp_sims = detail.get("business_priority_similarities") or []
+                if bp_sims:
+                    st.markdown("**Individual Business Priority Scores**")
+                    bp_table = [
+                        {
+                            "Business Priority": bp.get("priority_name", ""),
+                            "Similarity Score": round(float(bp.get("similarity_score", 0)), 4),
+                        }
+                        for bp in bp_sims
+                    ]
+                    st.dataframe(pd.DataFrame(bp_table), use_container_width=True, hide_index=True)
 
             evidence_rows = []
             for ev in detail.get("evidence", []):

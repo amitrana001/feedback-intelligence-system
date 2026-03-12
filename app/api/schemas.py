@@ -77,12 +77,19 @@ class ThemeRunRequest(BaseModel):
     similarity_threshold: float = 0.35
     w_count: float = 0.7
     w_sim: float = 0.3
+    product_name: Optional[str] = None
+    w_biz: float = 0.0
 
 
 class ThemeRunResponse(BaseModel):
     run_id: Optional[str]
     theme_count: int
     theme_ids: List[str]
+
+
+class BusinessPrioritySimilarityItem(BaseModel):
+    priority_name: str
+    similarity_score: float
 
 
 class ThemeListItem(BaseModel):
@@ -92,8 +99,12 @@ class ThemeListItem(BaseModel):
     name: str
     summary: str
     priority_score: float
+    priority_level: str = ""
     evidence_count: int
     avg_similarity: float
+    scoped_product_name: Optional[str] = None
+    theme_evidence_similarity_avg: Optional[float] = None
+    theme_business_scope_similarity_avg: Optional[float] = None
     supporting_row_ids_preview: List[str]
     supporting_row_ids_count: int
 
@@ -113,12 +124,18 @@ class ThemeDetailResponse(BaseModel):
     name: str
     summary: str
     priority_score: float
+    priority_level: str = ""
     evidence_count: int
     avg_similarity: float
+    scoped_product_name: Optional[str] = None
+    theme_evidence_similarity_avg: Optional[float] = None
+    theme_business_scope_similarity_avg: Optional[float] = None
+    business_priority_similarities: Optional[List[BusinessPrioritySimilarityItem]] = None
     threshold: Optional[float] = None
     top_k_per_theme: Optional[int] = None
     w_count: Optional[float] = None
     w_sim: Optional[float] = None
+    w_biz: Optional[float] = None
     evidence: List[ThemeEvidenceItem]
 
 
@@ -144,3 +161,47 @@ class ActionItemResponse(BaseModel):
     evidence_row_ids: List[str]
     status: str
     created_at: str
+
+
+# ---------------------------------------------------------------------------
+# Business Scoping
+# ---------------------------------------------------------------------------
+
+
+class BusinessScopingExtractRequest(BaseModel):
+    product_name: str
+    resources: Optional[List[str]] = None
+
+
+class BusinessPriorityOut(BaseModel):
+    id: str
+    product_name: str
+    priority_name: str
+    priority_description: str
+    references: List[str]
+    source_type: str
+    extraction_run_id: Optional[str] = None
+    embedding_status: str
+    is_active: bool
+    created_at: str
+    updated_at: str
+
+
+class BusinessScopingExtractResponse(BaseModel):
+    product_name: str
+    extraction_run_id: Optional[str] = None
+    priorities: List[BusinessPriorityOut]
+    message: Optional[str] = None
+
+
+class BusinessPriorityCreateRequest(BaseModel):
+    product_name: str
+    priority_name: str
+    priority_description: str
+    references: Optional[List[str]] = None
+
+
+class BusinessPriorityUpdateRequest(BaseModel):
+    priority_name: Optional[str] = None
+    priority_description: Optional[str] = None
+    references: Optional[List[str]] = None
